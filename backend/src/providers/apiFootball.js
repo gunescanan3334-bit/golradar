@@ -125,7 +125,7 @@ export class ApiFootballProvider {
         leagueName: `${item.league.country ? item.league.country + ' • ' : ''}${item.league.name}`,
         status: 'LIVE',
         minute: item.fixture.status.elapsed || 0,
-        kickoff: item.fixture.date?.slice(11, 16) || '',
+        kickoff: item.fixture.date ? new Date(item.fixture.date).toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' }) : '',
         stadium: item.fixture.venue?.name || '',
         home: {
           name: item.teams.home.name,
