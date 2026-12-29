@@ -79,6 +79,7 @@ export class EspnLiveProvider {
     const seenEventIds = new Set();
     const leaguesMap = new Map();
     const matches = [];
+    const todayIstanbul = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
 
     for (const result of settled) {
       if (result.status !== 'fulfilled') continue;
@@ -98,6 +99,16 @@ export class EspnLiveProvider {
 
         const state = comp.status?.type?.state || 'pre';
         const status = state === 'in' ? 'LIVE' : state === 'post' ? 'FINISHED' : 'UPCOMING';
+
+        const kickoffDate = ev.date ? new Date(ev.date) : null;
+        const eventDateIstanbul = kickoffDate
+          ? kickoffDate.toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' })
+          : '';
+        // Sadece bugünün (Türkiye saati) maçlarını veya şu an canlı oynananları göster
+        if (status !== 'LIVE' && eventDateIstanbul !== todayIstanbul) {
+          continue;
+        }
+
         const minute = this.parseMinute(comp.status?.displayClock, state);
 
         const slug = String(ev.season?.slug || '').toLowerCase();
@@ -150,7 +161,6 @@ export class EspnLiveProvider {
         const hDanger = hShots * 3 + hCorners * 2;
         const aDanger = aShots * 3 + aCorners * 2;
 
-        const kickoffDate = ev.date ? new Date(ev.date) : null;
         const kickoff = kickoffDate
           ? kickoffDate.toLocaleTimeString('tr-TR', {
               hour: '2-digit',
@@ -158,6 +168,7 @@ export class EspnLiveProvider {
               timeZone: 'Europe/Istanbul',
             })
           : '';
+        const kickoffTs = kickoffDate ? kickoffDate.getTime() : 0;
 
         const parsedEvents = (comp.details || []).slice(0, 20).map((d, idx) => {
           const isHome = d.team?.id === homeComp.team?.id;
@@ -190,6 +201,7 @@ export class EspnLiveProvider {
           status,
           minute,
           kickoff,
+          kickoffTs,
           stadium: comp.venue?.fullName || '',
           home: {
             name: homeComp.team?.shortDisplayName || homeComp.team?.displayName || 'Ev Sahibi',
@@ -223,8 +235,8 @@ export class EspnLiveProvider {
       }
     }
 
-    const order = { LIVE: 0, UPCOMING: 1, FINISHED: 2 };
-    matches.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
+    // Kronolojik saat sırasına göre sırala (aynı saatte canlı olanlar üstte)
+    matches.sort((a, b) => (a.kickoffTs || 0) - (b.kickoffTs || 0));
 
     return {
       leagues: Array.from(leaguesMap.values()),
