@@ -1,6 +1,29 @@
 import React from 'react';
 import { Flame, Star, Zap } from 'lucide-react';
 
+const LEAGUE_ABBR = {
+  'tur.1': 'TR1',
+  'super-lig': 'TR1',
+  'aus.1': 'AUS',
+  'eng.1': 'EPL',
+  'premier-league': 'EPL',
+  'eng.2': 'EFL',
+  'esp.1': 'ESP',
+  'la-liga': 'ESP',
+  'ita.1': 'ITA',
+  'ger.1': 'GER',
+  'fra.1': 'FRA',
+  'por.1': 'POR',
+  'ned.1': 'NED',
+  'sco.1': 'SCO',
+  'bel.1': 'BEL',
+  'ksa.1': 'KSA',
+  'uefa.champions': 'UCL',
+  ucl: 'UCL',
+  'uefa.europa': 'UEL',
+  'other-world': 'DÜN',
+};
+
 export function MatchTable({
   matches,
   selectedIds,
@@ -33,7 +56,7 @@ export function MatchTable({
           <tr>
             <th>Seç</th>
             <th>★</th>
-            <th>Saat</th>
+            <th>Saat / Lig</th>
             <th className="left">Maç</th>
             <th>Sinyal / Kart</th>
             <th>Topla Oyn.</th>
@@ -84,6 +107,9 @@ export function MatchTable({
                 </td>
                 <td className={timeClass} title={m.leagueName}>
                   {timeText}
+                  <span className="league-abbr" title={m.leagueName}>
+                    {LEAGUE_ABBR[m.leagueId] || m.leagueId?.slice(0, 3).toUpperCase()}
+                  </span>
                 </td>
                 <td className="left">
                   <div className="match-teams-cell">
