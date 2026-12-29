@@ -41,7 +41,7 @@ export default function App() {
   const [standingsLeague, setStandingsLeague] = useState('super-lig');
   const [connected, setConnected] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
-  const prevHighSignals = useRef(new Set());
+  const [modeLoading, setModeLoading] = useState(false); const prevHighSignals = useRef(new Set()); const soundEnabledRef = useRef(soundEnabled); useEffect(() => { soundEnabledRef.current = soundEnabled; }, [soundEnabled]);
 
   const [favorites, setFavorites] = useState(() => {
     try {
@@ -83,7 +83,7 @@ export default function App() {
             data.matches.filter((m) => m.goalSignal?.level === 'HIGH').map((m) => m.id)
           );
           for (const id of currentHigh) {
-            if (!prevHighSignals.current.has(id) && soundEnabled) {
+            if (!prevHighSignals.current.has(id) && soundEnabledRef.current) {
               playBeep();
               break;
             }
@@ -109,7 +109,7 @@ export default function App() {
       es.close();
       clearInterval(fallbackTimer);
     };
-  }, [soundEnabled]);
+  }, []);
 
   const signalCount = useMemo(
     () => matches.filter((m) => m.goalSignal?.level === 'HIGH' || m.goalSignal?.level === 'MEDIUM').length,
@@ -117,8 +117,8 @@ export default function App() {
   );
 
   const filteredMatches = useMemo(() => {
-    return matches.filter((m) => {
-      if (leagueFilter !== 'all' && m.leagueId !== leagueFilter) return false;
+    const todayKeyTr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); return [...matches].sort((a, b) => { const ta = a.kickoffTimestamp || 0; const tb = b.kickoffTimestamp || 0; if (ta && tb && ta !== tb) return ta - tb; const [ah = 99, am = 99] = String(a.kickoff || '').split(':').map(Number); const [bh = 99, bm = 99] = String(b.kickoff || '').split(':').map(Number); return (ah * 60 + am) - (bh * 60 + bm) || a.id.localeCompare(b.id); }).filter((m) => {
+      if (m.kickoffDate && m.kickoffDate !== todayKeyTr) return false; if (leagueFilter !== 'all' && m.leagueId !== leagueFilter) return false;
       if (statusFilter !== 'all' && m.status !== statusFilter) return false;
       if (onlyFavorites && !favorites.includes(m.id)) return false;
       if (onlySelected && !selectedIds.includes(m.id)) return false;
@@ -145,10 +145,10 @@ export default function App() {
   };
 
   const handleResetSimulation = async () => {
-    await fetch(`${API_BASE}/api/simulate/reset`, { method: 'POST' });
+    try { const res = await fetch(`${API_BASE}/api/simulate/reset`, { method: 'POST' }); const d = await res.json(); if (d.ok && Array.isArray(d.matches)) { setMatches(d.matches); setDetailMatchId(null); } } catch {}
   };
 
-  const handleToggleMode = async () => {
+  const handleToggleMode = async () => { if (modeLoading) return; setModeLoading(true); try {
     const nextMode = dataMode === 'simulation' ? 'espn-live' : 'simulation';
     const res = await fetch(`${API_BASE}/api/mode`, {
       method: 'POST',
@@ -165,11 +165,9 @@ export default function App() {
       setOnlySignals(false);
       setOnlyFavorites(false);
       setOnlySelected(false);
-      setDetailMatchId(null);
-    }
-  };
+      setDetailMatchId(null);     } } finally { setModeLoading(false); }   };
 
-  const todayStr = new Date().toLocaleDateString('tr-TR');
+  const todayStr = new Date().toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' });
 
   return (
     <div className="app-shell">
@@ -203,19 +201,18 @@ export default function App() {
             <span className="pulse-dot" />
             {connected ? `${liveCount} Canlı` : 'Bağlanıyor...'}
           </div>
-          <button type="button" className="btn-ghost" onClick={handleToggleMode}>
-            {dataMode === 'simulation' ? '🌍 Gerçek Maçlar' : '⚡ Demo'}
+          <button type="button" className="btn-ghost" onClick={handleToggleMode} disabled={modeLoading}>
+            {modeLoading ? 'Yükleniyor...' : dataMode === 'simulation' ? '🌍 Gerçek Maçlar' : '⚡ Demo'}
           </button>
           <button
             type="button"
-            className="btn-ghost"
-            onClick={() => setSoundEnabled((v) => !v)}
+            className={`btn-ghost ${soundEnabled ? 'active' : ''}`} aria-pressed={soundEnabled} onClick={() => { const next = !soundEnabled; setSoundEnabled(next); if (next) playBeep(); }}
             title="Gol sinyali sesli uyarısı"
           >
             {soundEnabled ? <Bell size={14} /> : <BellOff size={14} />}
           </button>
           {dataMode === 'simulation' && (
-            <button type="button" className="btn-ghost" onClick={handleResetSimulation}>
+            <button type="button" className="btn-ghost" onClick={handleResetSimulation} title="Simülasyonu sıfırla" aria-label="Simülasyonu sıfırla">
               <RotateCcw size={14} />
             </button>
           )}
