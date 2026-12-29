@@ -113,7 +113,7 @@ app.post('/api/mode', async (req, res) => {
   }
   activeMode = mode;
   if (activeMode !== 'simulation') {
-    await pollRealData();
+    if (cachedLiveMatches.length === 0) { await pollRealData(); } else { broadcast(cachedLiveMatches); void pollRealData(); }
   } else {
     broadcast(simulator.getMatches());
   }
