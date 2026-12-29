@@ -8,6 +8,8 @@ const LEAGUE_ABBR = {
   'eng.1': 'EPL',
   'premier-league': 'EPL',
   'eng.2': 'EFL',
+  'eng.3': 'EL1',
+  'eng.4': 'EL2',
   'esp.1': 'ESP',
   'la-liga': 'ESP',
   'ita.1': 'ITA',
@@ -21,7 +23,7 @@ const LEAGUE_ABBR = {
   'uefa.champions': 'UCL',
   ucl: 'UCL',
   'uefa.europa': 'UEL',
-  'other-world': 'DÜN',
+  'other-world': 'DİĞ',
 };
 
 export function MatchTable({
@@ -108,7 +110,7 @@ export function MatchTable({
                 <td className={timeClass} title={m.leagueName}>
                   {timeText}
                   <span className="league-abbr" title={m.leagueName}>
-                    {LEAGUE_ABBR[m.leagueId] || m.leagueId?.slice(0, 3).toUpperCase()}
+                    {m.leagueShort || LEAGUE_ABBR[m.leagueId] || 'DİĞ'}
                   </span>
                 </td>
                 <td className="left">
