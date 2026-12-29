@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, BellOff, Flame, Radio, RotateCcw, Star, Trophy, Tv } from 'lucide-react';
-import { MatchCard } from './components/MatchCard.jsx';
+import { Bell, BellOff, Flame, Radio, RotateCcw, Trophy, Tv, X } from 'lucide-react';
+import { MatchTable } from './components/MatchTable.jsx';
+import { MatchDetail } from './components/MatchDetail.jsx';
 import { StandingsTable } from './components/StandingsTable.jsx';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
@@ -20,7 +21,7 @@ function playBeep() {
     osc.start();
     osc.stop(ctx.currentTime + 0.16);
   } catch {
-    // ses engellenirse yoksay
+    // yoksay
   }
 }
 
@@ -28,17 +29,20 @@ export default function App() {
   const [matches, setMatches] = useState([]);
   const [leagues, setLeagues] = useState([]);
   const [standings, setStandings] = useState({});
-  const [selectedMatchId, setSelectedMatchId] = useState(null);
+  const [detailMatchId, setDetailMatchId] = useState(null);
   const [activeTab, setActiveTab] = useState('matches'); // 'matches' | 'standings'
   const [leagueFilter, setLeagueFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [onlySelected, setOnlySelected] = useState(false);
   const [onlySignals, setOnlySignals] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
-  const [dataMode, setDataMode] = useState('simulation');
+  const [dataMode, setDataMode] = useState('espn-live');
   const [standingsLeague, setStandingsLeague] = useState('super-lig');
   const [connected, setConnected] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
   const prevHighSignals = useRef(new Set());
+
   const [favorites, setFavorites] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('golradar_favs') || '[]');
@@ -54,7 +58,7 @@ export default function App() {
   useEffect(() => {
     fetch(`${API_BASE}/api/health`)
       .then((r) => r.json())
-      .then((d) => setDataMode(d.mode || 'simulation'))
+      .then((d) => setDataMode(d.mode || 'espn-live'))
       .catch(() => {});
 
     fetch(`${API_BASE}/api/leagues`)
@@ -72,12 +76,9 @@ export default function App() {
     es.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
-        if (data.mode) {
-          setDataMode(data.mode);
-        }
+        if (data.mode) setDataMode(data.mode);
         if (Array.isArray(data.matches)) {
           setMatches(data.matches);
-
           const currentHigh = new Set(
             data.matches.filter((m) => m.goalSignal?.level === 'HIGH').map((m) => m.id)
           );
@@ -93,18 +94,13 @@ export default function App() {
         // yoksay
       }
     };
-    es.onerror = () => {
-      setConnected(false);
-    };
+    es.onerror = () => setConnected(false);
 
-    // SSE bağlantısı kopsa bile her 5 saniyede bir canlı veriyi yedek olarak çek
     const fallbackTimer = setInterval(() => {
       fetch(`${API_BASE}/api/matches`)
         .then((r) => r.json())
         .then((d) => {
-          if (Array.isArray(d.matches)) {
-            setMatches(d.matches);
-          }
+          if (Array.isArray(d.matches)) setMatches(d.matches);
         })
         .catch(() => {});
     }, 5_000);
@@ -125,22 +121,27 @@ export default function App() {
       if (leagueFilter !== 'all' && m.leagueId !== leagueFilter) return false;
       if (statusFilter !== 'all' && m.status !== statusFilter) return false;
       if (onlyFavorites && !favorites.includes(m.id)) return false;
+      if (onlySelected && !selectedIds.includes(m.id)) return false;
       if (onlySignals && !(m.goalSignal?.level === 'HIGH' || m.goalSignal?.level === 'MEDIUM')) {
         return false;
       }
       return true;
     });
-  }, [matches, leagueFilter, statusFilter, onlyFavorites, onlySignals, favorites]);
+  }, [matches, leagueFilter, statusFilter, onlyFavorites, onlySelected, onlySignals, favorites, selectedIds]);
 
-  const selectedMatch = useMemo(
-    () => matches.find((m) => m.id === selectedMatchId) || filteredMatches[0] || null,
-    [matches, selectedMatchId, filteredMatches]
+  const detailMatch = useMemo(
+    () => matches.find((m) => m.id === detailMatchId) || null,
+    [matches, detailMatchId]
   );
 
   const liveCount = useMemo(() => matches.filter((m) => m.status === 'LIVE').length, [matches]);
 
   const toggleFavorite = (id) => {
     setFavorites((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
   const handleResetSimulation = async () => {
@@ -163,27 +164,21 @@ export default function App() {
       setStatusFilter('all');
       setOnlySignals(false);
       setOnlyFavorites(false);
-      setSelectedMatchId(d.matches?.[0]?.id || null);
+      setOnlySelected(false);
+      setDetailMatchId(null);
     }
   };
+
+  const todayStr = new Date().toLocaleDateString('tr-TR');
 
   return (
     <div className="app-shell">
       <header className="topbar">
         <div className="brand">
           <div className="brand-badge">
-            <Radio size={18} />
+            <Radio size={17} />
           </div>
-          <div>
-            <span>GolRadar</span>
-            <div style={{ fontSize: '0.68rem', color: 'var(--muted)', fontWeight: 500 }}>
-              {dataMode === 'api-football'
-                ? 'Gerçek API-Football Akışı'
-                : dataMode === 'espn-live'
-                  ? 'Gerçek Canlı Veri (Dünya Ligleri)'
-                  : 'Demo Simülasyon Modu (3 dk Sinyal)'}
-            </div>
-          </div>
+          <span>GolRadar</span>
         </div>
 
         <nav className="nav-tabs">
@@ -192,14 +187,14 @@ export default function App() {
             className={`nav-tab ${activeTab === 'matches' ? 'active' : ''}`}
             onClick={() => setActiveTab('matches')}
           >
-            <Tv size={16} /> Canlı Radar
+            <Tv size={15} /> Canlı İstatistikler
           </button>
           <button
             type="button"
             className={`nav-tab ${activeTab === 'standings' ? 'active' : ''}`}
             onClick={() => setActiveTab('standings')}
           >
-            <Trophy size={16} /> Puan Durumu
+            <Trophy size={15} /> Puan Durumu
           </button>
         </nav>
 
@@ -209,7 +204,7 @@ export default function App() {
             {connected ? `${liveCount} Canlı` : 'Bağlanıyor...'}
           </div>
           <button type="button" className="btn-ghost" onClick={handleToggleMode}>
-            {dataMode === 'simulation' ? '🌍 Gerçek Maçlara Geç' : '⚡ Demo Simülasyon'}
+            {dataMode === 'simulation' ? '🌍 Gerçek Maçlar' : '⚡ Demo'}
           </button>
           <button
             type="button"
@@ -221,7 +216,7 @@ export default function App() {
           </button>
           {dataMode === 'simulation' && (
             <button type="button" className="btn-ghost" onClick={handleResetSimulation}>
-              <RotateCcw size={14} /> Sıfırla
+              <RotateCcw size={14} />
             </button>
           )}
         </div>
@@ -230,80 +225,85 @@ export default function App() {
       <main className="main-container">
         {activeTab === 'matches' ? (
           <>
-            <div className="filters-bar">
-              <div className="chip-row">
-                <button
-                  type="button"
-                  className={`chip ${leagueFilter === 'all' ? 'active' : ''}`}
-                  onClick={() => setLeagueFilter('all')}
-                >
-                  Tüm Ligler
-                </button>
-                {leagues.map((l) => (
-                  <button
-                    key={l.id}
-                    type="button"
-                    className={`chip ${leagueFilter === l.id ? 'active' : ''}`}
-                    onClick={() => setLeagueFilter(l.id)}
-                  >
-                    {l.flag} {l.name}
-                  </button>
-                ))}
+            <div className="sub-header-bar">
+              <div className="date-title">
+                {todayStr} Tarihli Canlı İstatistikler{' '}
+                <span style={{ fontSize: '0.75rem', color: 'var(--muted)', fontWeight: 500 }}>
+                  ({dataMode === 'simulation' ? 'Demo Simülasyon' : 'Gerçek Dünya Ligleri'})
+                </span>
               </div>
 
-              <div className="chip-row">
-                <button
-                  type="button"
-                  className={`chip ${onlySignals ? 'active' : ''}`}
-                  onClick={() => setOnlySignals((v) => !v)}
-                >
-                  <Flame size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                  Gol Sinyali ({signalCount})
-                </button>
-                {[
-                  { id: 'all', label: 'Tümü' },
-                  { id: 'LIVE', label: 'Canlı' },
-                  { id: 'UPCOMING', label: 'Başlamamış' },
-                  { id: 'FINISHED', label: 'Biten' },
-                ].map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className={`chip ${statusFilter === s.id ? 'active' : ''}`}
-                    onClick={() => setStatusFilter(s.id)}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className={`chip ${onlyFavorites ? 'active' : ''}`}
-                  onClick={() => setOnlyFavorites((v) => !v)}
-                >
-                  <Star size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                  Favoriler
-                </button>
-              </div>
-            </div>
-
-            <div className="matches-list">
-              {filteredMatches.length === 0 ? (
-                <div className="detail-panel" style={{ color: 'var(--muted)' }}>
-                  Seçili filtrelere uygun maç bulunamadı.
-                </div>
-              ) : (
-                filteredMatches.map((m) => (
-                  <MatchCard
-                    key={m.id}
-                    match={m}
-                    selected={selectedMatchId === m.id}
-                    isFavorite={favorites.includes(m.id)}
-                    onSelect={(id) => setSelectedMatchId((prev) => (prev === id ? null : id))}
-                    onToggleFavorite={toggleFavorite}
+              <div className="check-filters">
+                <label className="check-label">
+                  <input
+                    type="checkbox"
+                    checked={onlySelected}
+                    onChange={(e) => setOnlySelected(e.target.checked)}
                   />
-                ))
-              )}
+                  Seçili
+                </label>
+                <label className="check-label">
+                  <input
+                    type="checkbox"
+                    checked={onlyFavorites}
+                    onChange={(e) => setOnlyFavorites(e.target.checked)}
+                  />
+                  Yıldızlı
+                </label>
+                <label className="check-label" style={{ color: '#b91c1c' }}>
+                  <input
+                    type="checkbox"
+                    checked={onlySignals}
+                    onChange={(e) => setOnlySignals(e.target.checked)}
+                  />
+                  <Flame size={13} /> Gol Sinyali ({signalCount})
+                </label>
+              </div>
             </div>
+
+            <div className="chip-row">
+              {[
+                { id: 'all', label: 'Tümü' },
+                { id: 'LIVE', label: 'Canlı' },
+                { id: 'UPCOMING', label: 'Başlamamış' },
+                { id: 'FINISHED', label: 'Biten' },
+              ].map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`chip ${statusFilter === s.id ? 'active' : ''}`}
+                  onClick={() => setStatusFilter(s.id)}
+                >
+                  {s.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                className={`chip ${leagueFilter === 'all' ? 'active' : ''}`}
+                onClick={() => setLeagueFilter('all')}
+              >
+                Tüm Ligler
+              </button>
+              {leagues.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  className={`chip ${leagueFilter === l.id ? 'active' : ''}`}
+                  onClick={() => setLeagueFilter(l.id)}
+                >
+                  {l.flag} {l.name}
+                </button>
+              ))}
+            </div>
+
+            <MatchTable
+              matches={filteredMatches}
+              selectedIds={selectedIds}
+              favorites={favorites}
+              onToggleSelect={toggleSelect}
+              onToggleFavorite={toggleFavorite}
+              onOpenDetail={setDetailMatchId}
+            />
           </>
         ) : (
           <StandingsTable
@@ -314,21 +314,48 @@ export default function App() {
         )}
       </main>
 
+      {detailMatch && (
+        <div className="detail-modal-backdrop" onClick={() => setDetailMatchId(null)}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 640, position: 'relative' }}>
+            <button
+              type="button"
+              onClick={() => setDetailMatchId(null)}
+              aria-label="Kapat"
+              style={{
+                position: 'absolute',
+                top: 10,
+                right: 10,
+                zIndex: 5,
+                background: 'rgba(255,255,255,0.12)',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 8,
+                padding: 5,
+                cursor: 'pointer',
+              }}
+            >
+              <X size={16} />
+            </button>
+            <MatchDetail match={detailMatch} />
+          </div>
+        </div>
+      )}
+
       <nav className="mobile-bottom-nav">
         <button
           type="button"
           className={`mobile-nav-btn ${activeTab === 'matches' ? 'active' : ''}`}
           onClick={() => setActiveTab('matches')}
         >
-          <Tv size={18} />
-          <span>Canlı Radar</span>
+          <Tv size={17} />
+          <span>Canlı İstatistikler</span>
         </button>
         <button
           type="button"
           className={`mobile-nav-btn ${activeTab === 'standings' ? 'active' : ''}`}
           onClick={() => setActiveTab('standings')}
         >
-          <Trophy size={18} />
+          <Trophy size={17} />
           <span>Puan Durumu</span>
         </button>
       </nav>
