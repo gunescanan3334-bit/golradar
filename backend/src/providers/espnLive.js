@@ -7,30 +7,23 @@
 const ESPN_LEAGUES = [
   { code: 'tur.1', name: 'Trendyol Süper Lig', flag: '🇹🇷' },
   { code: 'aus.1', name: 'Avustralya A-League', flag: '🇦🇺' },
-  { code: 'eng.1', name: 'Premier League', flag: '🏴' },
-  { code: 'eng.2', name: 'İngiltere Championship', flag: '🏴' },
+  { code: 'eng.1', name: 'Premier League', short: 'EPL', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿' },
+  { code: 'eng.2', name: 'İngiltere Championship', short: 'EFL', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿' },
+  { code: 'eng.3', name: 'İngiltere League One', short: 'EL1', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿' },
+  { code: 'eng.4', name: 'İngiltere League Two', short: 'EL2', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿' },
   { code: 'esp.1', name: 'La Liga', flag: '🇪🇸' },
   { code: 'ita.1', name: 'Serie A', flag: '🇮🇹' },
   { code: 'ger.1', name: 'Bundesliga', flag: '🇩🇪' },
   { code: 'fra.1', name: 'Ligue 1', flag: '🇫🇷' },
   { code: 'por.1', name: 'Portekiz Primeira Liga', flag: '🇵🇹' },
   { code: 'ned.1', name: 'Hollanda Eredivisie', flag: '🇳🇱' },
-  { code: 'sco.1', name: 'İskoçya Premiership', flag: '🏴' },
+  { code: 'sco.1', name: 'İskoçya Premiership', flag: '🏴󠁧󠁢󠁳󠁣󠁴󠁿' },
   { code: 'bel.1', name: 'Belçika Pro League', flag: '🇧🇪' },
   { code: 'ksa.1', name: 'Suudi Pro League', flag: '🇸🇦' },
   { code: 'uefa.champions', name: 'UEFA Şampiyonlar Ligi', flag: '🇪🇺' },
   { code: 'uefa.europa', name: 'UEFA Avrupa Ligi', flag: '🇪🇺' },
-  { code: 'other-world', espnCode: 'all', name: 'Diğer Dünya Ligleri', flag: '🌍' },
+  { code: 'all', name: 'Diğer Dünya Ligleri', flag: '🌍' },
 ];
-
-function getTrDateKey(date) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Istanbul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
-}
 
 export class EspnLiveProvider {
   getStat(stats, name, fallback = 0) {
@@ -48,8 +41,7 @@ export class EspnLiveProvider {
   }
 
   async fetchLeagueScoreboard(leagueCfg) {
-    const espnCode = leagueCfg.espnCode || leagueCfg.code;
-    const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${espnCode}/scoreboard?_t=${Date.now()}`;
+    const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCfg.code}/scoreboard?_t=${Date.now()}`;
     const res = await fetch(url, {
       headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
     });
@@ -59,8 +51,9 @@ export class EspnLiveProvider {
     const data = await res.json();
     const apiLeagueName = data.leagues?.[0]?.name || leagueCfg.name;
     return {
-      leagueId: leagueCfg.code,
-      leagueName: leagueCfg.code === 'other-world' ? 'Diğer Dünya Ligleri' : apiLeagueName,
+      leagueId: leagueCfg.code === 'all' ? 'other-world' : leagueCfg.code,
+      leagueName: leagueCfg.code === 'all' ? 'Diğer Ligler' : apiLeagueName,
+      leagueShort: leagueCfg.short || '',
       flag: leagueCfg.flag,
       events: data.events || [],
     };
@@ -71,14 +64,13 @@ export class EspnLiveProvider {
       ESPN_LEAGUES.map((cfg) => this.fetchLeagueScoreboard(cfg))
     );
 
-    const todayTrKey = getTrDateKey(new Date());
     const seenEventIds = new Set();
     const leaguesMap = new Map();
     const matches = [];
 
     for (const result of settled) {
       if (result.status !== 'fulfilled') continue;
-      const { leagueId, leagueName, flag, events } = result.value;
+      const { leagueId, leagueName, leagueShort, flag, events } = result.value;
 
       for (const ev of events) {
         const eventId = String(ev.id);
@@ -88,10 +80,6 @@ export class EspnLiveProvider {
         const comp = ev.competitions?.[0];
         if (!comp) continue;
 
-        const kickoffDate = ev.date ? new Date(ev.date) : null;
-        if (!kickoffDate || Number.isNaN(kickoffDate.getTime())) continue;
-        if (getTrDateKey(kickoffDate) !== todayTrKey) continue;
-
         const homeComp = comp.competitors?.find((c) => c.homeAway === 'home') || comp.competitors?.[0];
         const awayComp = comp.competitors?.find((c) => c.homeAway === 'away') || comp.competitors?.[1];
         if (!homeComp || !awayComp) continue;
@@ -99,6 +87,24 @@ export class EspnLiveProvider {
         const state = comp.status?.type?.state || 'pre';
         const status = state === 'in' ? 'LIVE' : state === 'post' ? 'FINISHED' : 'UPCOMING';
         const minute = this.parseMinute(comp.status?.displayClock, state);
+
+        const slug = String(ev.season?.slug || '').toLowerCase();
+        let resolvedLeagueName = leagueName;
+        let resolvedShort = leagueShort;
+        if (leagueId === 'other-world') {
+          if (slug.includes('friendly')) {
+            resolvedLeagueName = 'Hazırlık Maçı';
+            resolvedShort = 'HAZ';
+          } else if (slug.includes('league-one')) {
+            resolvedLeagueName = 'İngiltere League One';
+            resolvedShort = 'EL1';
+          } else if (slug.includes('league-two')) {
+            resolvedLeagueName = 'İngiltere League Two';
+            resolvedShort = 'EL2';
+          } else {
+            resolvedShort = 'DİĞ';
+          }
+        }
 
         if (!leaguesMap.has(leagueId)) {
           leaguesMap.set(leagueId, {
@@ -132,11 +138,14 @@ export class EspnLiveProvider {
         const hDanger = hShots * 3 + hCorners * 2;
         const aDanger = aShots * 3 + aCorners * 2;
 
-        const kickoff = kickoffDate.toLocaleTimeString('tr-TR', {
-          timeZone: 'Europe/Istanbul',
-          hour: '2-digit',
-          minute: '2-digit',
-        });
+        const kickoffDate = ev.date ? new Date(ev.date) : null;
+        const kickoff = kickoffDate
+          ? kickoffDate.toLocaleTimeString('tr-TR', {
+              hour: '2-digit',
+              minute: '2-digit',
+              timeZone: 'Europe/Istanbul',
+            })
+          : '';
 
         const parsedEvents = (comp.details || []).slice(0, 20).map((d, idx) => {
           const isHome = d.team?.id === homeComp.team?.id;
@@ -164,12 +173,11 @@ export class EspnLiveProvider {
         matches.push({
           id: eventId,
           leagueId,
-          leagueName,
+          leagueName: resolvedLeagueName,
+          leagueShort: resolvedShort,
           status,
           minute,
           kickoff,
-          kickoffDate: kickoffDate.toISOString(),
-          kickoffTimestamp: kickoffDate.getTime(),
           stadium: comp.venue?.fullName || '',
           home: {
             name: homeComp.team?.shortDisplayName || homeComp.team?.displayName || 'Ev Sahibi',
@@ -203,11 +211,8 @@ export class EspnLiveProvider {
       }
     }
 
-    matches.sort((a, b) => {
-      const diff = (a.kickoffTimestamp || 0) - (b.kickoffTimestamp || 0);
-      if (diff !== 0) return diff;
-      return a.home.name.localeCompare(b.home.name, 'tr');
-    });
+    const order = { LIVE: 0, UPCOMING: 1, FINISHED: 2 };
+    matches.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
 
     return {
       leagues: Array.from(leaguesMap.values()),
