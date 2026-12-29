@@ -119,7 +119,7 @@ export class EspnLiveProvider {
 
         const kickoffDate = ev.date ? new Date(ev.date) : null;
         const kickoff = kickoffDate
-          ? kickoffDate.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+          ? kickoffDate.toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' })
           : '';
 
         const parsedEvents = (comp.details || []).slice(0, 20).map((d, idx) => {
