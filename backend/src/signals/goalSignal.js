@@ -1,8 +1,8 @@
 /**
- * 3 dakikalık periyotlarla maçın hızını ve istatistik ivmesini ölçüp
+ * 5 dakikalık periyotlarla maçın hızını ve istatistik ivmesini ölçüp
  * "Gol Sinyali" (HIGH / MEDIUM / NONE) üreten motor.
- * - Gol atıldığında aktif sinyali anında kaldırır ve 3 dakikalık pencereyi sıfırlar.
- * - Her 3 dakikada bir son 3 dakikanın istatistik artışına göre sinyali günceller veya kaldırır.
+ * - Gol atıldığında aktif sinyali anında kaldırır ve 5 dakikalık pencereyi sıfırlar.
+ * - Her 5 dakikada bir son 5 dakikanın istatistik artışına göre sinyali günceller veya kaldırır.
  */
 export class GoalSignalEngine {
   constructor() {
@@ -79,14 +79,14 @@ export class GoalSignalEngine {
       return clearedSignal;
     }
 
-    // 3 maç dakikası veya 3 gerçek dakika dolmadıysa mevcut sinyali koru
+    // 5 maç dakikası veya 5 gerçek dakika dolmadıysa mevcut sinyali koru
     const elapsedMinutes = match.minute - prev.lastEvaluatedMinute;
     const elapsedRealMs = now - prev.lastEvaluatedAt;
-    if (!force && elapsedMinutes < 3 && elapsedRealMs < 180_000) {
+    if (!force && elapsedMinutes < 5 && elapsedRealMs < 300_000) {
       return prev.currentSignal;
     }
 
-    // Son 3 dakikadaki istatistik artışı
+    // Son 5 dakikadaki istatistik artışı
     const dDangerous = Math.max(0, totalDangerous - prev.lastSnapshot.totalDangerous);
     const dShots = Math.max(0, totalShots - prev.lastSnapshot.totalShots);
     const dOnTarget = Math.max(0, totalOnTarget - prev.lastSnapshot.totalOnTarget);
@@ -94,11 +94,11 @@ export class GoalSignalEngine {
     const dXg = Math.max(0, Number((totalXg - prev.lastSnapshot.totalXg).toFixed(2)));
 
     const rawScore =
-      dDangerous * 10 +
-      dShots * 16 +
-      dOnTarget * 18 +
-      dCorners * 12 +
-      dXg * 55;
+      dDangerous * 8 +
+      dShots * 14 +
+      dOnTarget * 16 +
+      dCorners * 10 +
+      dXg * 45;
 
     const score = Math.min(100, Math.round(rawScore));
     const signal = this.buildSignal(score, {
@@ -127,9 +127,9 @@ export class GoalSignalEngine {
     if (dCorners > 0) parts.push(`+${dCorners} Korner`);
     if (dXg >= 0.15) parts.push(`+${dXg.toFixed(2)} xG`);
 
-    const reason = parts.length ? `Son 3 dk: ${parts.join(', ')}` : 'Tempo düşük';
+    const reason = parts.length ? `Son 5 dk: ${parts.join(', ')}` : 'Tempo düşük';
 
-    if (score >= 58) {
+    if (score >= 62) {
       return {
         level: 'HIGH',
         label: 'GOL SİNYALİ — Gol İhtimali Yüksek',
@@ -139,7 +139,7 @@ export class GoalSignalEngine {
       };
     }
 
-    if (score >= 34) {
+    if (score >= 38) {
       return {
         level: 'MEDIUM',
         label: 'Baskı Artıyor',
