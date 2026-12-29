@@ -117,8 +117,8 @@ export default function App() {
   );
 
   const filteredMatches = useMemo(() => {
-    const todayKeyTr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); return [...matches].sort((a, b) => { const ta = a.kickoffTimestamp || 0; const tb = b.kickoffTimestamp || 0; if (ta && tb && ta !== tb) return ta - tb; const [ah = 99, am = 99] = String(a.kickoff || '').split(':').map(Number); const [bh = 99, bm = 99] = String(b.kickoff || '').split(':').map(Number); return (ah * 60 + am) - (bh * 60 + bm) || a.id.localeCompare(b.id); }).filter((m) => {
-      if (m.kickoffDate && m.kickoffDate !== todayKeyTr) return false; if (leagueFilter !== 'all' && m.leagueId !== leagueFilter) return false;
+    const trDateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }); const todayKeyTr = trDateFmt.format(new Date()); return [...matches].sort((a, b) => { const ta = a.kickoffTimestamp || 0; const tb = b.kickoffTimestamp || 0; if (ta && tb && ta !== tb) return ta - tb; const [ah = 99, am = 99] = String(a.kickoff || '').split(':').map(Number); const [bh = 99, bm = 99] = String(b.kickoff || '').split(':').map(Number); return (ah * 60 + am) - (bh * 60 + bm) || a.id.localeCompare(b.id); }).filter((m) => {
+      const mTs = m.kickoffTimestamp || (m.kickoffDate ? Date.parse(m.kickoffDate) : 0); if (mTs && trDateFmt.format(new Date(mTs)) !== todayKeyTr) return false; if (leagueFilter !== 'all' && m.leagueId !== leagueFilter) return false;
       if (statusFilter !== 'all' && m.status !== statusFilter) return false;
       if (onlyFavorites && !favorites.includes(m.id)) return false;
       if (onlySelected && !selectedIds.includes(m.id)) return false;
