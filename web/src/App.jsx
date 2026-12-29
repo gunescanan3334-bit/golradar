@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, BellOff, Flame, Radio, RotateCcw, Star, Trophy, Tv } from 'lucide-react';
 import { MatchCard } from './components/MatchCard.jsx';
-import { MatchDetail } from './components/MatchDetail.jsx';
 import { StandingsTable } from './components/StandingsTable.jsx';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
@@ -78,7 +77,6 @@ export default function App() {
         }
         if (Array.isArray(data.matches)) {
           setMatches(data.matches);
-          setSelectedMatchId((prev) => prev || data.matches[0]?.id || null);
 
           const currentHigh = new Set(
             data.matches.filter((m) => m.goalSignal?.level === 'HIGH').map((m) => m.id)
@@ -288,27 +286,23 @@ export default function App() {
               </div>
             </div>
 
-            <div className="dashboard-grid">
-              <div className="matches-list">
-                {filteredMatches.length === 0 ? (
-                  <div className="detail-panel" style={{ color: 'var(--muted)' }}>
-                    Seçili filtrelere uygun maç bulunamadı.
-                  </div>
-                ) : (
-                  filteredMatches.map((m) => (
-                    <MatchCard
-                      key={m.id}
-                      match={m}
-                      selected={selectedMatch?.id === m.id}
-                      isFavorite={favorites.includes(m.id)}
-                      onSelect={setSelectedMatchId}
-                      onToggleFavorite={toggleFavorite}
-                    />
-                  ))
-                )}
-              </div>
-
-              <MatchDetail match={selectedMatch} />
+            <div className="matches-list">
+              {filteredMatches.length === 0 ? (
+                <div className="detail-panel" style={{ color: 'var(--muted)' }}>
+                  Seçili filtrelere uygun maç bulunamadı.
+                </div>
+              ) : (
+                filteredMatches.map((m) => (
+                  <MatchCard
+                    key={m.id}
+                    match={m}
+                    selected={selectedMatchId === m.id}
+                    isFavorite={favorites.includes(m.id)}
+                    onSelect={(id) => setSelectedMatchId((prev) => (prev === id ? null : id))}
+                    onToggleFavorite={toggleFavorite}
+                  />
+                ))
+              )}
             </div>
           </>
         ) : (
