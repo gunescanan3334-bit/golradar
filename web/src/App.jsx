@@ -250,7 +250,7 @@ export default function App() {
                   />
                   Yıldızlı
                 </label>
-                <label className="check-label" style={{ color: '#b91c1c' }}>
+                <label className="check-label" style={{ color: '#fca5a5' }}>
                   <input
                     type="checkbox"
                     checked={onlySignals}
