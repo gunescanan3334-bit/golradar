@@ -13,7 +13,7 @@ export function MatchTable({
     return (
       <div
         style={{
-          background: '#fff',
+          background: 'var(--surface)',
           border: '1px solid var(--border)',
           borderRadius: 8,
           padding: 20,
