@@ -551,8 +551,8 @@ body {
   display: none;
 }
 
-@media (max-width: 820px) {
-  .btn-ghost.active { background: rgba(16, 185, 129, 0.16); color: #34d399; border-color: rgba(16, 185, 129, 0.45); } .btn-ghost:disabled { opacity: 0.6; cursor: wait; } .nav-tabs {
+.btn-ghost.active { background: rgba(16, 185, 129, 0.16); color: #34d399; border-color: rgba(16, 185, 129, 0.45); } .btn-ghost:disabled { opacity: 0.6; cursor: wait; } @media (max-width: 820px) {
+  .nav-tabs {
     display: none;
   }
 
