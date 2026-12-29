@@ -97,7 +97,7 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     mode: activeMode,
-    signalIntervalMinutes: 3,
+    signalIntervalMinutes: 5,
     matchCount: getCurrentMatches().length,
     timestamp: new Date().toISOString(),
   });
@@ -113,7 +113,7 @@ app.post('/api/mode', async (req, res) => {
   }
   activeMode = mode;
   if (activeMode !== 'simulation') {
-    if (cachedLiveMatches.length === 0) { await pollRealData(); } else { broadcast(cachedLiveMatches); void pollRealData(); }
+    await pollRealData();
   } else {
     broadcast(simulator.getMatches());
   }
