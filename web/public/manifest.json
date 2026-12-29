@@ -1,0 +1,10 @@
+{
+  "name": "GolRadar — Canlı Futbol İstatistikleri",
+  "short_name": "GolRadar",
+  "description": "Canlı futbol skorları, xG, şut, momentum ve lig puan durumu",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0f17",
+  "theme_color": "#0b0f17",
+  "orientation": "portrait"
+}
