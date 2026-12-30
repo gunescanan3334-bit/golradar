@@ -1,8 +1,9 @@
 /**
- * 5 dakikalık periyotlarla maçın hızını ve istatistik ivmesini ölçüp
+ * 5 dakikalık periyotlarla maçın gerçek şut, isabetli şut, korner ve xG ivmesini ölçüp
  * "Gol Sinyali" (HIGH / MEDIUM / NONE) üreten motor.
+ * - İlk görüldüğünde hemen sinyal yakmaz; gerçek 5 dakikalık artışı bekler.
+ * - Çift sayımı önlemek için Tehlikeli Atak yerine doğrudan şut, isabetli şut, korner ve xG kullanır.
  * - Gol atıldığında aktif sinyali anında kaldırır ve 5 dakikalık pencereyi sıfırlar.
- * - Her 5 dakikada bir son 5 dakikanın istatistik artışına göre sinyali günceller veya kaldırır.
  */
 export class GoalSignalEngine {
   constructor() {
@@ -31,36 +32,31 @@ export class GoalSignalEngine {
     const totalShots = (match.stats.shots[0] || 0) + (match.stats.shots[1] || 0);
     const totalOnTarget = (match.stats.shotsOnTarget[0] || 0) + (match.stats.shotsOnTarget[1] || 0);
     const totalCorners = (match.stats.corners[0] || 0) + (match.stats.corners[1] || 0);
-    const totalDangerous = (match.stats.dangerousAttacks[0] || 0) + (match.stats.dangerousAttacks[1] || 0);
     const totalXg = (match.stats.xg[0] || 0) + (match.stats.xg[1] || 0);
     const now = Date.now();
 
-    const snapshot = { totalShots, totalOnTarget, totalCorners, totalDangerous, totalXg };
+    const snapshot = { totalShots, totalOnTarget, totalCorners, totalXg };
 
-    // İlk kez görülüyorsa başlangıç anlık görüntüsünü kaydet
+    // İlk kez görülüyorsa hemen sinyal yakma; gerçek 5 dakikalık artışı ölçmek için referans al
     if (!prev) {
-      const minuteFactor = Math.max(1, match.minute || 1);
-      const pacePerMin = (totalDangerous + totalShots * 2) / minuteFactor;
-      const initialScore = Math.min(100, Math.round(pacePerMin * 36 + totalOnTarget * 2));
-      const signal = this.buildSignal(initialScore, {
-        dDangerous: Math.round(totalDangerous * 0.12),
-        dShots: Math.min(3, Math.round(totalShots * 0.15)),
-        dCorners: Math.min(2, Math.round(totalCorners * 0.15)),
-        dXg: Number((totalXg * 0.15).toFixed(2)),
-        minute: match.minute,
-      });
-
+      const initialSignal = {
+        level: 'NONE',
+        label: '',
+        score: 0,
+        reason: '5 dk veri toplanıyor',
+        updatedMinute: match.minute,
+      };
       this.state.set(match.id, {
         lastSnapshot: snapshot,
         lastTotalGoals: totalGoals,
         lastEvaluatedMinute: match.minute,
         lastEvaluatedAt: now,
-        currentSignal: signal,
+        currentSignal: initialSignal,
       });
-      return signal;
+      return initialSignal;
     }
 
-    // Gol olduysa sinyali anında kaldır ve yeni 3 dakikalık pencere başlat
+    // Gol olduysa sinyali anında kaldır ve yeni 5 dakikalık pencere başlat
     if (totalGoals > prev.lastTotalGoals) {
       const clearedSignal = {
         level: 'NONE',
@@ -86,24 +82,23 @@ export class GoalSignalEngine {
       return prev.currentSignal;
     }
 
-    // Son 5 dakikadaki istatistik artışı
-    const dDangerous = Math.max(0, totalDangerous - prev.lastSnapshot.totalDangerous);
+    // Son 5 dakikadaki gerçek istatistik artışı (çift sayım yok)
     const dShots = Math.max(0, totalShots - prev.lastSnapshot.totalShots);
     const dOnTarget = Math.max(0, totalOnTarget - prev.lastSnapshot.totalOnTarget);
     const dCorners = Math.max(0, totalCorners - prev.lastSnapshot.totalCorners);
     const dXg = Math.max(0, Number((totalXg - prev.lastSnapshot.totalXg).toFixed(2)));
+    const offTargetShots = Math.max(0, dShots - dOnTarget);
 
     const rawScore =
-      dDangerous * 8 +
-      dShots * 14 +
-      dOnTarget * 16 +
-      dCorners * 10 +
-      dXg * 45;
+      dOnTarget * 24 +
+      offTargetShots * 10 +
+      dCorners * 12 +
+      dXg * 35;
 
     const score = Math.min(100, Math.round(rawScore));
     const signal = this.buildSignal(score, {
-      dDangerous,
       dShots,
+      dOnTarget,
       dCorners,
       dXg,
       minute: match.minute,
@@ -120,16 +115,22 @@ export class GoalSignalEngine {
     return signal;
   }
 
-  buildSignal(score, { dDangerous, dShots, dCorners, dXg, minute }) {
+  buildSignal(score, { dShots, dOnTarget, dCorners, dXg, minute }) {
     const parts = [];
-    if (dDangerous > 0) parts.push(`+${dDangerous} Tehlikeli Atak`);
-    if (dShots > 0) parts.push(`+${dShots} Şut`);
+    if (dShots > 0) parts.push(`+${dShots} Şut (${dOnTarget} İsab.)`);
     if (dCorners > 0) parts.push(`+${dCorners} Korner`);
     if (dXg >= 0.15) parts.push(`+${dXg.toFixed(2)} xG`);
 
     const reason = parts.length ? `Son 5 dk: ${parts.join(', ')}` : 'Tempo düşük';
 
-    if (score >= 62) {
+    // HIGH (GOL SİNYALİ): En az 1 isabetli şut ŞARTI + yüksek baskı
+    const meetsHigh =
+      dOnTarget >= 1 &&
+      ((dShots >= 3 && dCorners >= 2) ||
+        (dOnTarget >= 2 && dCorners >= 1) ||
+        (dXg >= 0.55 && dShots >= 2));
+
+    if (meetsHigh) {
       return {
         level: 'HIGH',
         label: 'GOL SİNYALİ — Gol İhtimali Yüksek',
@@ -139,7 +140,12 @@ export class GoalSignalEngine {
       };
     }
 
-    if (score >= 38) {
+    // MEDIUM (Baskı Artıyor): En az 1 isabetli şut + ekstra şut/korner veya 2 şut + 2 korner
+    const meetsMedium =
+      (dOnTarget >= 1 && (dShots >= 2 || dCorners >= 1)) ||
+      (dShots >= 2 && dCorners >= 2);
+
+    if (meetsMedium) {
       return {
         level: 'MEDIUM',
         label: 'Baskı Artıyor',
