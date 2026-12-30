@@ -123,11 +123,12 @@ export class GoalSignalEngine {
 
     const reason = parts.length ? `Son 5 dk: ${parts.join(', ')}` : 'Tempo düşük';
 
-    // HIGH (GOL SİNYALİ): En az 1 isabetli şut ŞARTI + yüksek baskı
+    // HIGH (GOL SİNYALİ): En az 1 isabetli şut ŞARTI (korner şart değil, destekleyici)
     const meetsHigh =
       dOnTarget >= 1 &&
-      ((dShots >= 3 && dCorners >= 2) ||
-        (dOnTarget >= 2 && dCorners >= 1) ||
+      ((dOnTarget >= 2 && dShots >= 3) ||
+        dShots >= 4 ||
+        (dShots >= 3 && dCorners >= 2) ||
         (dXg >= 0.55 && dShots >= 2));
 
     if (meetsHigh) {
@@ -140,7 +141,7 @@ export class GoalSignalEngine {
       };
     }
 
-    // MEDIUM (Baskı Artıyor): En az 1 isabetli şut + ekstra şut/korner veya 2 şut + 2 korner
+    // MEDIUM (Baskı Artıyor): Korner şartı olmadan 2+ şut (1+ isabetli) veya korner desteği
     const meetsMedium =
       (dOnTarget >= 1 && (dShots >= 2 || dCorners >= 1)) ||
       (dShots >= 2 && dCorners >= 2);
