@@ -1,7 +1,12 @@
 /**
  * Gerçek API-Football (v3.football.api-sports.io) adaptörü.
- * .env içinde FOOTBALL_API_KEY tanımlandığında canlı maçları ve istatistikleri çeker.
+ * .env / Render Environment Variables içinde FOOTBALL_API_KEY tanımlandığında:
+ * - Bugünün Türkiye saatine (Europe/Istanbul) göre tüm fikstürü çeker
+ * - Canlı maçlar için şut, isabetli şut, korner, xG, kart ve topla oynama istatistiklerini getirir
  */
+const LIVE_STATUSES = new Set(['1H', 'HT', '2H', 'ET', 'BT', 'P', 'INT', 'LIVE']);
+const FINISHED_STATUSES = new Set(['FT', 'AET', 'PEN']);
+
 export class ApiFootballProvider {
   constructor(apiKey) {
     this.apiKey = apiKey;
@@ -32,8 +37,7 @@ export class ApiFootballProvider {
 
   async fetchFixtureStats(fixtureId) {
     const cached = this.statsCache.get(fixtureId);
-    // Aynı maçın istatistiklerini en fazla 2.5 dakikada bir yenile (kota koruması)
-    if (cached && Date.now() - cached.fetchedAt < 150_000) {
+    if (cached && Date.now() - cached.fetchedAt < 45_000) {
       return cached.stats;
     }
 
@@ -42,15 +46,17 @@ export class ApiFootballProvider {
     const homeStats = teams[0]?.statistics || [];
     const awayStats = teams[1]?.statistics || [];
 
+    const hShots = this.parseStatValue(homeStats, 'Total Shots');
+    const aShots = this.parseStatValue(awayStats, 'Total Shots');
+    const hCorners = this.parseStatValue(homeStats, 'Corner Kicks');
+    const aCorners = this.parseStatValue(awayStats, 'Corner Kicks');
+
     const parsed = {
       possession: [
         this.parseStatValue(homeStats, 'Ball Possession') || 50,
         this.parseStatValue(awayStats, 'Ball Possession') || 50,
       ],
-      shots: [
-        this.parseStatValue(homeStats, 'Total Shots'),
-        this.parseStatValue(awayStats, 'Total Shots'),
-      ],
+      shots: [hShots, aShots],
       shotsOnTarget: [
         this.parseStatValue(homeStats, 'Shots on Goal'),
         this.parseStatValue(awayStats, 'Shots on Goal'),
@@ -59,10 +65,7 @@ export class ApiFootballProvider {
         this.parseStatValue(homeStats, 'expected_goals'),
         this.parseStatValue(awayStats, 'expected_goals'),
       ],
-      corners: [
-        this.parseStatValue(homeStats, 'Corner Kicks'),
-        this.parseStatValue(awayStats, 'Corner Kicks'),
-      ],
+      corners: [hCorners, aCorners],
       fouls: [
         this.parseStatValue(homeStats, 'Fouls'),
         this.parseStatValue(awayStats, 'Fouls'),
@@ -75,10 +78,7 @@ export class ApiFootballProvider {
         this.parseStatValue(homeStats, 'Red Cards'),
         this.parseStatValue(awayStats, 'Red Cards'),
       ],
-      dangerousAttacks: [
-        this.parseStatValue(homeStats, 'Attacks') || this.parseStatValue(homeStats, 'Total Shots') * 3,
-        this.parseStatValue(awayStats, 'Attacks') || this.parseStatValue(awayStats, 'Total Shots') * 3,
-      ],
+      dangerousAttacks: [hShots * 3 + hCorners * 2, aShots * 3 + aCorners * 2],
       passAccuracy: [
         this.parseStatValue(homeStats, 'Passes %'),
         this.parseStatValue(awayStats, 'Passes %'),
@@ -89,14 +89,42 @@ export class ApiFootballProvider {
     return parsed;
   }
 
-  async fetchLiveFixtures(limitStatsForTop = 12) {
-    const data = await this.request('/fixtures?live=all');
+  async fetchMatches(limitLiveStats = 15) {
+    const todayIstanbul = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+    const data = await this.request(`/fixtures?date=${todayIstanbul}&timezone=Europe/Istanbul`);
     const rawFixtures = data.response || [];
 
-    const results = [];
-    for (let i = 0; i < rawFixtures.length; i += 1) {
-      const item = rawFixtures[i];
+    const leaguesMap = new Map();
+    const matches = [];
+    let liveStatsFetched = 0;
+
+    for (const item of rawFixtures) {
+      const shortStatus = item.fixture?.status?.short || 'NS';
+      if (['PST', 'CANC', 'ABD', 'AWD', 'WO'].includes(shortStatus)) continue;
+
+      const status = LIVE_STATUSES.has(shortStatus)
+        ? 'LIVE'
+        : FINISHED_STATUSES.has(shortStatus)
+          ? 'FINISHED'
+          : 'UPCOMING';
+
       const id = String(item.fixture.id);
+      const leagueId = String(item.league.id);
+      const leagueName = item.league.country
+        ? `${item.league.country} • ${item.league.name}`
+        : item.league.name;
+      const leagueShort = (item.league.country || item.league.name || 'LİG')
+        .slice(0, 3)
+        .toUpperCase();
+
+      if (!leaguesMap.has(leagueId)) {
+        leaguesMap.set(leagueId, {
+          id: leagueId,
+          name: leagueName,
+          country: item.league.country || '',
+          flag: '🌍',
+        });
+      }
 
       let stats = {
         possession: [50, 50],
@@ -111,7 +139,8 @@ export class ApiFootballProvider {
         passAccuracy: [0, 0],
       };
 
-      if (i < limitStatsForTop) {
+      if (status === 'LIVE' && liveStatsFetched < limitLiveStats) {
+        liveStatsFetched += 1;
         try {
           stats = await this.fetchFixtureStats(id);
         } catch {
@@ -119,14 +148,25 @@ export class ApiFootballProvider {
         }
       }
 
-      results.push({
+      const kickoffDate = item.fixture?.date ? new Date(item.fixture.date) : null;
+      const kickoff = kickoffDate
+        ? kickoffDate.toLocaleTimeString('tr-TR', {
+            hour: '2-digit',
+            minute: '2-digit',
+            timeZone: 'Europe/Istanbul',
+          })
+        : '';
+
+      matches.push({
         id,
-        leagueId: String(item.league.id),
-        leagueName: `${item.league.country ? item.league.country + ' • ' : ''}${item.league.name}`,
-        status: 'LIVE',
-        minute: item.fixture.status.elapsed || 0,
-        kickoff: item.fixture.date ? new Date(item.fixture.date).toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' }) : '',
-        stadium: item.fixture.venue?.name || '',
+        leagueId,
+        leagueName,
+        leagueShort,
+        status,
+        minute: item.fixture?.status?.elapsed || 0,
+        kickoff,
+        kickoffTs: kickoffDate ? kickoffDate.getTime() : 0,
+        stadium: item.fixture?.venue?.name || '',
         home: {
           name: item.teams.home.name,
           short: item.teams.home.name.slice(0, 3).toUpperCase(),
@@ -147,6 +187,11 @@ export class ApiFootballProvider {
       });
     }
 
-    return results;
+    matches.sort((a, b) => (a.kickoffTs || 0) - (b.kickoffTs || 0));
+
+    return {
+      leagues: Array.from(leaguesMap.values()),
+      matches,
+    };
   }
 }
