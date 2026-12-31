@@ -51,11 +51,12 @@ async function pollRealData() {
   if (activeMode === 'simulation') return;
   try {
     if (activeMode === 'api-football' && apiFootballProvider) {
-      const matches = await apiFootballProvider.fetchLiveFixtures();
+      const { matches, leagues } = await apiFootballProvider.fetchMatches();
       for (const m of matches) {
         m.goalSignal = liveSignalEngine.evaluate(m);
       }
       cachedLiveMatches = matches;
+      cachedLiveLeagues = leagues;
     } else {
       const { matches, leagues } = await espnProvider.fetchMatches();
       for (const m of matches) {
@@ -78,16 +79,19 @@ simulator.subscribe((payload) => {
 });
 simulator.start(2500);
 
-// İlk gerçek veriyi hemen çek ve her 5 saniyede bir yenile (Gol Sinyali 3 dk penceresinde ölçülür)
+// API-Football modunda kota koruması için varsayılan 60 sn, ESPN modunda 5 sn yenileme
+const pollIntervalMs = Number(
+  process.env.POLL_INTERVAL_MS || (activeMode === 'api-football' ? 60_000 : 5_000)
+);
 pollRealData();
-setInterval(pollRealData, 5_000);
+setInterval(pollRealData, pollIntervalMs);
 
 function getCurrentMatches() {
   return activeMode === 'simulation' ? simulator.getMatches() : cachedLiveMatches;
 }
 
 function getCurrentLeagues() {
-  if (activeMode === 'espn-live' && cachedLiveLeagues.length > 0) {
+  if ((activeMode === 'espn-live' || activeMode === 'api-football') && cachedLiveLeagues.length > 0) {
     return cachedLiveLeagues;
   }
   return simulator.getLeagues();
