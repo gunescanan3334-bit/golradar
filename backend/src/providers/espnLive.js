@@ -137,7 +137,10 @@ export class EspnLiveProvider {
           evLeagueText.includes('women') ||
           evTitle.includes('women') ||
           (leagueId === 'other-world' &&
-            (slug.includes('austral') || slug.includes('a-league') || evLeagueText.includes('aus')))
+            (slug === 'regular-season' ||
+              slug.includes('austral') ||
+              slug.includes('a-league') ||
+              evLeagueText.includes('aus')))
         ) {
           continue;
         }
