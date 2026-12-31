@@ -24,6 +24,7 @@ const ESPN_LEAGUES = [
   { code: 'ned.1', name: 'Hollanda Eredivisie', short: 'NED', flag: '🇳🇱' },
   { code: 'ned.2', name: 'Hollanda Eerste Divisie', short: 'NL2', flag: '🇳🇱' },
   { code: 'sco.1', name: 'İskoçya Premiership', short: 'SCO', flag: '🏴󠁧󠁢󠁳󠁣󠁴󠁿' },
+  { code: 'wal.1', name: 'Galler Premier Ligi', short: 'WAL', flag: '🏴󠁧󠁢󠁷󠁬󠁳󠁿' },
   { code: 'bel.1', name: 'Belçika Pro League', short: 'BEL', flag: '🇧🇪' },
   { code: 'ksa.1', name: 'Suudi Pro League', short: 'KSA', flag: '🇸🇦' },
   { code: 'jpn.1', name: 'Japonya J1 League', short: 'JPN', flag: '🇯🇵' },
