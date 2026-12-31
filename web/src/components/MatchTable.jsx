@@ -21,6 +21,7 @@ const LEAGUE_ABBR = {
   'fra.1': 'FRA',
   'fra.2': 'FR2',
   'por.1': 'POR',
+  'por.taca.portugal': 'POR-K',
   'ned.1': 'NED',
   'ned.2': 'NL2',
   'sco.1': 'SCO',
