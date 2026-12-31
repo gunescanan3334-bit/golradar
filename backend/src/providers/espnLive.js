@@ -126,13 +126,26 @@ export class EspnLiveProvider {
         const minute = this.parseMinute(comp.status?.displayClock, state);
 
         const slug = String(ev.season?.slug || '').toLowerCase();
+        const evLeagueText = String(ev.league?.slug || ev.league?.name || '').toLowerCase();
+        const evTitle = String(ev.name || '').toLowerCase();
+
+        // Hazırlık maçlarını, kadınlar liglerini ve Avustralya A-League dışındaki Avustralya liglerini hariç tut
+        if (
+          slug.includes('friendly') ||
+          evLeagueText.includes('friendly') ||
+          slug.includes('women') ||
+          evLeagueText.includes('women') ||
+          evTitle.includes('women') ||
+          (leagueId === 'other-world' &&
+            (slug.includes('austral') || slug.includes('a-league') || evLeagueText.includes('aus')))
+        ) {
+          continue;
+        }
+
         let resolvedLeagueName = leagueName;
         let resolvedShort = leagueShort;
         if (leagueId === 'other-world') {
-          if (slug.includes('friendly')) {
-            resolvedLeagueName = 'Hazırlık Maçı';
-            resolvedShort = 'HAZ';
-          } else if (slug.includes('league-one')) {
+          if (slug.includes('league-one')) {
             resolvedLeagueName = 'İngiltere League One';
             resolvedShort = 'EL1';
           } else if (slug.includes('league-two')) {
