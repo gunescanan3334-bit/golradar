@@ -8,22 +8,35 @@ const LIVE_STATUSES = new Set(['1H', 'HT', '2H', 'ET', 'BT', 'P', 'INT', 'LIVE']
 const FINISHED_STATUSES = new Set(['FT', 'AET', 'PEN']);
 
 export class ApiFootballProvider {
-  constructor(apiKey) {
+  constructor(apiKey, { useRapidApi = false } = {}) {
     this.apiKey = apiKey;
-    this.baseUrl = 'https://v3.football.api-sports.io';
+    this.useRapidApi = useRapidApi;
+    this.baseUrl = useRapidApi
+      ? 'https://api-football-v1.p.rapidapi.com/v3'
+      : 'https://v3.football.api-sports.io';
     this.statsCache = new Map(); // fixtureId -> { fetchedAt, stats }
   }
 
   async request(path) {
-    const res = await fetch(`${this.baseUrl}${path}`, {
-      headers: {
-        'x-apisports-key': this.apiKey,
-      },
-    });
+    const headers = this.useRapidApi
+      ? {
+          'x-rapidapi-key': this.apiKey,
+          'x-rapidapi-host': 'api-football-v1.p.rapidapi.com',
+        }
+      : {
+          'x-apisports-key': this.apiKey,
+        };
+
+    const res = await fetch(`${this.baseUrl}${path}`, { headers });
     if (!res.ok) {
       throw new Error(`API-Football hatası: ${res.status}`);
     }
-    return res.json();
+    const json = await res.json();
+    const errs = json?.errors;
+    if (errs && ((Array.isArray(errs) && errs.length > 0) || (!Array.isArray(errs) && Object.keys(errs).length > 0))) {
+      throw new Error(`API-Football reddetti: ${JSON.stringify(errs)}`);
+    }
+    return json;
   }
 
   parseStatValue(statsList, typeName) {
