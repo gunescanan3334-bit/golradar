@@ -24,6 +24,7 @@ const LEAGUE_ABBR = {
   'ned.1': 'NED',
   'ned.2': 'NL2',
   'sco.1': 'SCO',
+  'wal.1': 'WAL',
   'bel.1': 'BEL',
   'ksa.1': 'KSA',
   'jpn.1': 'JPN',
