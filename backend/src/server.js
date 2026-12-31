@@ -18,6 +18,7 @@ try {
 }
 
 const PORT = Number(process.env.PORT || 4000);
+const RAPIDAPI_KEY = (process.env.RAPIDAPI_KEY || '').trim();
 const FOOTBALL_API_KEY = (process.env.FOOTBALL_API_KEY || '').trim();
 
 const app = express();
@@ -26,7 +27,11 @@ app.use(express.json());
 
 const simulator = new MatchSimulator();
 const espnProvider = new EspnLiveProvider();
-const apiFootballProvider = FOOTBALL_API_KEY ? new ApiFootballProvider(FOOTBALL_API_KEY) : null;
+const apiFootballProvider = RAPIDAPI_KEY
+  ? new ApiFootballProvider(RAPIDAPI_KEY, { useRapidApi: true })
+  : FOOTBALL_API_KEY
+    ? new ApiFootballProvider(FOOTBALL_API_KEY, { useRapidApi: false })
+    : null;
 const liveSignalEngine = new GoalSignalEngine();
 
 // Varsayılan mod: API key varsa api-football, yoksa anahtarsız Gerçek ESPN Verisi
@@ -51,12 +56,22 @@ async function pollRealData() {
   if (activeMode === 'simulation') return;
   try {
     if (activeMode === 'api-football' && apiFootballProvider) {
-      const { matches, leagues } = await apiFootballProvider.fetchMatches();
-      for (const m of matches) {
-        m.goalSignal = liveSignalEngine.evaluate(m);
+      try {
+        const { matches, leagues } = await apiFootballProvider.fetchMatches();
+        for (const m of matches) {
+          m.goalSignal = liveSignalEngine.evaluate(m);
+        }
+        cachedLiveMatches = matches;
+        cachedLiveLeagues = leagues;
+      } catch (apiErr) {
+        console.warn('API-Football hatası, ESPN yedeğine geçiliyor:', apiErr.message);
+        const { matches, leagues } = await espnProvider.fetchMatches();
+        for (const m of matches) {
+          m.goalSignal = liveSignalEngine.evaluate(m);
+        }
+        cachedLiveMatches = matches;
+        cachedLiveLeagues = leagues;
       }
-      cachedLiveMatches = matches;
-      cachedLiveLeagues = leagues;
     } else {
       const { matches, leagues } = await espnProvider.fetchMatches();
       for (const m of matches) {
