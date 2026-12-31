@@ -21,6 +21,7 @@ const ESPN_LEAGUES = [
   { code: 'fra.1', name: 'Ligue 1', short: 'FRA', flag: '🇫🇷' },
   { code: 'fra.2', name: 'Ligue 2', short: 'FR2', flag: '🇫🇷' },
   { code: 'por.1', name: 'Portekiz Primeira Liga', short: 'POR', flag: '🇵🇹' },
+  { code: 'por.taca.portugal', name: 'Portekiz Kupası', short: 'POR-K', flag: '🇵🇹' },
   { code: 'ned.1', name: 'Hollanda Eredivisie', short: 'NED', flag: '🇳🇱' },
   { code: 'ned.2', name: 'Hollanda Eerste Divisie', short: 'NL2', flag: '🇳🇱' },
   { code: 'sco.1', name: 'İskoçya Premiership', short: 'SCO', flag: '🏴󠁧󠁢󠁳󠁣󠁴󠁿' },
