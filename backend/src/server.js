@@ -301,6 +301,14 @@ app.delete('/api/admin/signals', requireAdmin, (_req, res) => {
   res.json({ ok: true });
 });
 
+app.post('/api/admin/test-notify', requireAdmin, async (_req, res) => {
+  const result = await signalLogger.sendNtfy(
+    'GolRadar Test Bildirimi',
+    '⚽ Bildirim sistemi aktif! Canlı maçlarda 🔥 GOL SİNYALİ oluştuğunda telefonuna anında bildirim gelecek.'
+  );
+  res.json({ ok: result.sent, ...result });
+});
+
 // Gerçek zamanlı SSE (Server-Sent Events) akışı
 app.get('/api/stream', (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
