@@ -3,6 +3,7 @@ import { Bell, BellOff, Flame, Radio, RotateCcw, Trophy, Tv, X } from 'lucide-re
 import { MatchTable } from './components/MatchTable.jsx';
 import { MatchDetail } from './components/MatchDetail.jsx';
 import { StandingsTable } from './components/StandingsTable.jsx';
+import { AdminPanel } from './components/AdminPanel.jsx';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -26,6 +27,9 @@ function playBeep() {
 }
 
 export default function App() {
+  const [isAdminRoute, setIsAdminRoute] = useState(
+    () => new URLSearchParams(window.location.search).get('panel') === 'admin'
+  );
   const [matches, setMatches] = useState([]);
   const [leagues, setLeagues] = useState([]);
   const [standings, setStandings] = useState({});
@@ -170,6 +174,19 @@ export default function App() {
   };
 
   const todayStr = new Date().toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' });
+
+  if (isAdminRoute) {
+    return (
+      <div className="app-shell">
+        <AdminPanel
+          onExit={() => {
+            window.history.replaceState({}, '', '/');
+            setIsAdminRoute(false);
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="app-shell">
