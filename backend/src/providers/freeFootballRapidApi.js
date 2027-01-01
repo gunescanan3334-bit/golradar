@@ -5,27 +5,27 @@
  * - /football-get-match-all-stats?eventid=<id> ile canlı maçların şut, isabetli şut, korner, kart ve topla oynama verilerini getirir
  */
 const KNOWN_LEAGUES = {
-  1: { name: 'İngiltere Championship', short: 'EFL' },
-  2: { name: 'İngiltere League One', short: 'EL1' },
-  3: { name: 'İngiltere League Two', short: 'EL2' },
-  43: { name: 'İsrail Liga Leumit', short: 'IL2' },
-  47: { name: 'İngiltere Premier League', short: 'EPL' },
-  54: { name: 'Almanya Bundesliga', short: 'GER' },
-  55: { name: 'İtalya Serie A', short: 'ITA' },
-  87: { name: 'İspanya La Liga', short: 'ESP' },
-  53: { name: 'Fransa Ligue 1', short: 'FRA' },
-  71: { name: 'Türkiye Süper Lig', short: 'TR1' },
-  553: { name: 'Mısır Premier Ligi', short: 'EGY' },
-  559: { name: 'Libya Premier Ligi', short: 'LBY' },
-  564: { name: 'Suriye Premier Ligi', short: 'SYR' },
-  649: { name: 'Suudi Pro League', short: 'KSA' },
-  5481: { name: 'Sudan Premier Ligi', short: 'SDN' },
-  6822: { name: 'Irak Premier Ligi', short: 'IRQ' },
-  6896: { name: 'Bangladeş Premier Ligi', short: 'BGD' },
-  7299: { name: 'Myanmar Ulusal Ligi', short: 'MMR' },
-  7698: { name: 'İsrail Liga Bet', short: 'IL4' },
-  8248: { name: 'İsrail Liga Alef', short: 'IL3' },
+  1: { name: 'İngiltere Championship', short: 'EFL', allow: true },
+  2: { name: 'İngiltere League One', short: 'EL1', allow: true },
+  3: { name: 'İngiltere League Two', short: 'EL2', allow: true },
+  47: { name: 'İngiltere Premier League', short: 'EPL', allow: true },
+  53: { name: 'Fransa Ligue 1', short: 'FRA', allow: true },
+  54: { name: 'Almanya Bundesliga', short: 'GER', allow: true },
+  55: { name: 'İtalya Serie A', short: 'ITA', allow: true },
+  71: { name: 'Türkiye Süper Lig', short: 'TR1', allow: true },
+  87: { name: 'İspanya La Liga', short: 'ESP', allow: true },
+  649: { name: 'Suudi Pro League', short: 'KSA', allow: true },
 };
+
+// Sadece izin verilen ülke/bölge kodları (Suriye, Libya, Irak, Sudan, Afrika/Mısır, Katar, BAE, İzlanda, İsrail, Asya/G.Amerika alt ligleri hariç; Şili 1-2 & Brezilya 2 dahil)
+const ALLOWED_CCODES = new Set([
+  'TUR', 'ENG', 'ESP', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'SCO', 'WAL', 'IRL', 'NIR',
+  'BEL', 'AUT', 'SUI', 'DEN', 'NOR', 'SWE', 'GRE', 'RUS', 'INT',
+  'AUS', 'KSA', 'JPN', 'CHN', 'IND', 'IDN', 'THA',
+  'ARG', 'BRA', 'CHI', 'MEX', 'USA',
+]);
+
+const BLOCKED_NAME_KEYWORDS = ['women', 'femin', 'u19', 'u20', 'u21', 'u23', 'reserve', 'youth', 'friendly'];
 
 export class FreeFootballRapidApiProvider {
   constructor(apiKey) {
@@ -48,7 +48,7 @@ export class FreeFootballRapidApiProvider {
         const ccode = String(l.ccode || '').toUpperCase();
         const name = l.name || `Lig #${id}`;
         const short = ccode || name.slice(0, 3).toUpperCase();
-        this.leaguesCache.set(id, { name, short });
+        this.leaguesCache.set(id, { name, short, ccode });
       }
     } catch {
       // Hata olursa KNOWN_LEAGUES ile devam et
@@ -198,8 +198,21 @@ export class FreeFootballRapidApiProvider {
       const numLeagueId = Number(m.leagueId);
       const leagueId = String(m.leagueId || 'other');
       const known = KNOWN_LEAGUES[numLeagueId] || this.leaguesCache?.get(numLeagueId);
-      const leagueName = known?.name || `Lig #${leagueId}`;
-      const leagueShort = known?.short || `L${leagueId.slice(0, 2)}`;
+      if (!known) continue;
+      if (!known.allow && !ALLOWED_CCODES.has(known.ccode)) continue;
+
+      const lowerName = String(known.name || '').toLowerCase();
+      if (BLOCKED_NAME_KEYWORDS.some((kw) => lowerName.includes(kw))) continue;
+
+      // Asya & Amerika ülkelerinde sadece ana 1. ligler (Brezilya Serie B ve Şili 1/2 hariç)
+      if (['JPN', 'CHN', 'IND', 'IDN', 'THA', 'AUS', 'ARG', 'MEX', 'USA'].includes(known.ccode)) {
+        if (lowerName.includes('2') || lowerName.includes('division 2') || lowerName.includes('cup')) {
+          continue;
+        }
+      }
+
+      const leagueName = known.name;
+      const leagueShort = known.short;
 
       if (!leaguesMap.has(leagueId)) {
         leaguesMap.set(leagueId, {
