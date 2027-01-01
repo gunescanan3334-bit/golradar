@@ -151,13 +151,31 @@ export class FreeFootballRapidApiProvider {
   estimateMinute(m, status) {
     if (status === 'FINISHED') return 90;
     if (status === 'UPCOMING') return 0;
-    const match = String(m.status || '').match(/\d+/);
-    if (match) return Number.parseInt(match[0], 10);
+
+    const text = String(m.status || '').toLowerCase();
+    // "1st Half" veya "2nd Half" içindeki 1/2 rakamını dakika sanma; sadece "67'" gibi gerçek dakikayı al
+    if (!text.includes('1st') && !text.includes('2nd')) {
+      const explicitMin = text.match(/(\d+)\s*'/);
+      if (explicitMin) return Number.parseInt(explicitMin[1], 10);
+    }
+
+    if (text.includes('half-time') || text === 'ht') {
+      return 45;
+    }
+
     if (m.timeTS) {
       const elapsedMin = Math.max(1, Math.floor((Date.now() - m.timeTS) / 60_000));
+      if (text.includes('1st')) {
+        return Math.min(45, elapsedMin);
+      }
+      if (text.includes('2nd')) {
+        // 15 dakikalık devre arası molasını düş
+        return Math.min(90, Math.max(46, elapsedMin - 15));
+      }
       return Math.min(90, elapsedMin);
     }
-    return 1;
+
+    return text.includes('2nd') ? 46 : 1;
   }
 
   async fetchMatches(limitLiveStats = Number(process.env.LIVE_STATS_LIMIT || 3)) {
