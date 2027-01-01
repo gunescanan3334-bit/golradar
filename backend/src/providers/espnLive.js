@@ -35,6 +35,7 @@ const ESPN_LEAGUES = [
   { code: 'nor.1', name: 'Norveç Eliteserien', short: 'NOR', flag: '🇳🇴' },
   { code: 'swe.1', name: 'İsveç Allsvenskan', short: 'SWE', flag: '🇸🇪' },
   { code: 'gre.1', name: 'Yunanistan Süper Ligi', short: 'GRE', flag: '🇬🇷' },
+  { code: 'isr.1', name: 'İsrail Premier Ligi', short: 'ISR', flag: '🇮🇱' },
   { code: 'rus.1', name: 'Rusya Premier Ligi', short: 'RUS', flag: '🇷🇺' },
   { code: 'arg.1', name: 'Arjantin Liga Profesional', short: 'ARG', flag: '🇦🇷' },
   { code: 'bra.1', name: 'Brezilya Serie A', short: 'BRA', flag: '🇧🇷' },

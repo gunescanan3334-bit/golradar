@@ -20,7 +20,7 @@ const KNOWN_LEAGUES = {
 // Sadece izin verilen ülke/bölge kodları (Suriye, Libya, Irak, Sudan, Afrika/Mısır, Katar, BAE, İzlanda, İsrail, Asya/G.Amerika alt ligleri hariç; Şili 1-2 & Brezilya 2 dahil)
 const ALLOWED_CCODES = new Set([
   'TUR', 'ENG', 'ESP', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'SCO', 'WAL', 'IRL', 'NIR',
-  'BEL', 'AUT', 'SUI', 'DEN', 'NOR', 'SWE', 'GRE', 'RUS', 'INT',
+  'BEL', 'AUT', 'SUI', 'DEN', 'NOR', 'SWE', 'GRE', 'ISR', 'RUS', 'INT',
   'AUS', 'KSA', 'JPN', 'CHN', 'IND', 'IDN', 'THA',
   'ARG', 'BRA', 'CHI', 'MEX', 'USA',
 ]);
@@ -203,6 +203,13 @@ export class FreeFootballRapidApiProvider {
 
       const lowerName = String(known.name || '').toLowerCase();
       if (BLOCKED_NAME_KEYWORDS.some((kw) => lowerName.includes(kw))) continue;
+
+      // İsrail'de sadece en üst lig (Premier League / Ligat Ha'Al) kalsın; Liga Leumit/Alef/Bet hariç
+      if (known.ccode === 'ISR') {
+        if (!lowerName.includes('premier') && !lowerName.includes('ligat ha')) {
+          continue;
+        }
+      }
 
       // Asya & Amerika ülkelerinde sadece ana 1. ligler (Brezilya Serie B ve Şili 1/2 hariç)
       if (['JPN', 'CHN', 'IND', 'IDN', 'THA', 'AUS', 'ARG', 'MEX', 'USA'].includes(known.ccode)) {
