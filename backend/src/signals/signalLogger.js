@@ -45,6 +45,27 @@ export class SignalLogger {
     this.save();
   }
 
+  async sendNtfy(title, body) {
+    const topic = (process.env.NTFY_TOPIC || '').trim();
+    if (!topic) return { sent: false, reason: 'NTFY_TOPIC tanimli degil' };
+    try {
+      const safeTitle = String(title || 'GOL SINYALI').replace(/[^\x20-\x7E]/g, '');
+      const res = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+        method: 'POST',
+        headers: {
+          Title: safeTitle || 'GOL SINYALI',
+          Priority: 'high',
+          Tags: 'soccer,fire',
+        },
+        body: String(body || ''),
+      });
+      return { sent: res.ok, status: res.status };
+    } catch (err) {
+      console.warn('ntfy bildirim hatası:', err.message);
+      return { sent: false, reason: err.message };
+    }
+  }
+
   trackMatches(matches) {
     let changed = false;
     const now = new Date();
@@ -87,7 +108,7 @@ export class SignalLogger {
           (r) => r.matchId === m.id && r.status === 'PENDING' && r.goalsAtSignal === totalGoals
         );
         if (!alreadyOpen) {
-          this.records.unshift({
+          const newRec = {
             id: `${m.id}-${m.minute}-${Date.now()}`,
             matchId: m.id,
             date: dateTR,
@@ -105,7 +126,13 @@ export class SignalLogger {
             finalScore: currentScore,
             createdAt: now.toISOString(),
             resolvedAt: null,
-          });
+          };
+          this.records.unshift(newRec);
+          // Telefonuna anlık ntfy bildirimi gönder
+          this.sendNtfy(
+            `GOL SINYALI - ${newRec.league}`,
+            `🔥 ${newRec.matchName} (${newRec.signalMinute}') | Skor: ${newRec.scoreAtSignal}\n${newRec.reason}`
+          );
           // En fazla son 1000 kaydı tut
           if (this.records.length > 1000) this.records.length = 1000;
           changed = true;
