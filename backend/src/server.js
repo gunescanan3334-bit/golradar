@@ -53,26 +53,61 @@ function broadcast(matches) {
   }
 }
 
+function mergeMatchesAndLeagues(primary, secondary) {
+  const normalize = (s) =>
+    String(s || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '')
+      .slice(0, 6);
+
+  const seenKeys = new Set();
+  const merged = [];
+  const leaguesMap = new Map();
+
+  for (const l of [...(primary.leagues || []), ...(secondary.leagues || [])]) {
+    if (!leaguesMap.has(l.id)) leaguesMap.set(l.id, l);
+  }
+
+  for (const m of primary.matches || []) {
+    const key = `${normalize(m.home?.name)}-${normalize(m.away?.name)}`;
+    seenKeys.add(key);
+    merged.push(m);
+  }
+
+  for (const m of secondary.matches || []) {
+    const key = `${normalize(m.home?.name)}-${normalize(m.away?.name)}`;
+    if (!seenKeys.has(key)) {
+      seenKeys.add(key);
+      merged.push(m);
+    }
+  }
+
+  merged.sort((a, b) => (a.kickoffTs || 0) - (b.kickoffTs || 0));
+  return { matches: merged, leagues: Array.from(leaguesMap.values()) };
+}
+
 async function pollRealData() {
   if (activeMode === 'simulation') return;
   try {
     if (activeMode === 'api-football' && apiFootballProvider) {
-      try {
-        const { matches, leagues } = await apiFootballProvider.fetchMatches();
-        for (const m of matches) {
-          m.goalSignal = liveSignalEngine.evaluate(m);
-        }
-        cachedLiveMatches = matches;
-        cachedLiveLeagues = leagues;
-      } catch (apiErr) {
-        console.warn('API-Football hatası, ESPN yedeğine geçiliyor:', apiErr.message);
-        const { matches, leagues } = await espnProvider.fetchMatches();
-        for (const m of matches) {
-          m.goalSignal = liveSignalEngine.evaluate(m);
-        }
-        cachedLiveMatches = matches;
-        cachedLiveLeagues = leagues;
+      const [apiRes, espnRes] = await Promise.allSettled([
+        apiFootballProvider.fetchMatches(),
+        espnProvider.fetchMatches(),
+      ]);
+
+      const espnData = espnRes.status === 'fulfilled' ? espnRes.value : { matches: [], leagues: [] };
+      const apiData = apiRes.status === 'fulfilled' ? apiRes.value : { matches: [], leagues: [] };
+      if (apiRes.status === 'rejected') {
+        console.warn('RapidAPI/API-Football hatası, ESPN yedeği kullanılıyor:', apiRes.reason?.message);
       }
+
+      // ESPN ücretsiz ve canlı istatistikte sınırsız olduğu için öncelikli; RapidAPI'deki ek ligleri (Mısır vb.) üzerine ekle
+      const combined = mergeMatchesAndLeagues(espnData, apiData);
+      for (const m of combined.matches) {
+        m.goalSignal = liveSignalEngine.evaluate(m);
+      }
+      cachedLiveMatches = combined.matches;
+      cachedLiveLeagues = combined.leagues;
     } else {
       const { matches, leagues } = await espnProvider.fetchMatches();
       for (const m of matches) {
