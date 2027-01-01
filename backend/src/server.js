@@ -8,6 +8,7 @@ import { ApiFootballProvider } from './providers/apiFootball.js';
 import { FreeFootballRapidApiProvider } from './providers/freeFootballRapidApi.js';
 import { EspnLiveProvider } from './providers/espnLive.js';
 import { GoalSignalEngine } from './signals/goalSignal.js';
+import { SignalLogger } from './signals/signalLogger.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIST_DIR = path.resolve(__dirname, '../../web/dist');
@@ -21,6 +22,7 @@ try {
 const PORT = Number(process.env.PORT || 4000);
 const RAPIDAPI_KEY = (process.env.RAPIDAPI_KEY || '').trim();
 const FOOTBALL_API_KEY = (process.env.FOOTBALL_API_KEY || '').trim();
+const ADMIN_KEY = (process.env.ADMIN_KEY || 'golradar2027').trim();
 
 const app = express();
 app.use(cors());
@@ -34,6 +36,7 @@ const apiFootballProvider = RAPIDAPI_KEY
     ? new ApiFootballProvider(FOOTBALL_API_KEY, { useRapidApi: false })
     : null;
 const liveSignalEngine = new GoalSignalEngine();
+const signalLogger = new SignalLogger();
 
 // Varsayılan mod: API key varsa api-football, yoksa anahtarsız Gerçek ESPN Verisi
 let activeMode = apiFootballProvider ? 'api-football' : 'espn-live';
@@ -159,6 +162,7 @@ async function pollRealData() {
       for (const m of combined.matches) {
         m.goalSignal = liveSignalEngine.evaluate(m);
       }
+      signalLogger.trackMatches(combined.matches);
       cachedLiveMatches = combined.matches;
       cachedLiveLeagues = combined.leagues;
     } else {
@@ -166,6 +170,7 @@ async function pollRealData() {
       for (const m of matches) {
         m.goalSignal = liveSignalEngine.evaluate(m);
       }
+      signalLogger.trackMatches(matches);
       cachedLiveMatches = matches;
       cachedLiveLeagues = leagues;
     }
@@ -266,6 +271,34 @@ app.post('/api/simulate/reset', (_req, res) => {
     broadcast(simulator.getMatches());
   }
   res.json({ ok: true, matches: simulator.getMatches() });
+});
+
+// Sadece yöneticiye (ADMIN_KEY) özel Gol Sinyali performans geçmişi uç noktaları
+function requireAdmin(req, res, next) {
+  const key = String(req.headers['x-admin-key'] || req.query.key || '').trim();
+  if (!key || key !== ADMIN_KEY) {
+    return res.status(401).json({ error: 'Yetkisiz erişim' });
+  }
+  next();
+}
+
+app.get('/api/admin/signals', requireAdmin, (_req, res) => {
+  res.json({
+    ok: true,
+    summary: signalLogger.getSummary(),
+    records: signalLogger.getRecords(),
+  });
+});
+
+app.get('/api/admin/signals.csv', requireAdmin, (_req, res) => {
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="gol_sinyali_raporu.csv"');
+  res.send(signalLogger.toCsv());
+});
+
+app.delete('/api/admin/signals', requireAdmin, (_req, res) => {
+  signalLogger.clear();
+  res.json({ ok: true });
 });
 
 // Gerçek zamanlı SSE (Server-Sent Events) akışı
