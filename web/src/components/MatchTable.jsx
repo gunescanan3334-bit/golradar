@@ -35,6 +35,7 @@ const LEAGUE_ABBR = {
   'nor.1': 'NOR',
   'swe.1': 'SWE',
   'gre.1': 'GRE',
+  'isr.1': 'ISR',
   'rus.1': 'RUS',
   'arg.1': 'ARG',
   'bra.1': 'BRA',
