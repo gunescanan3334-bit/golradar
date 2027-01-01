@@ -66,6 +66,23 @@ export function AdminPanel({ onExit }) {
     window.open(url, '_blank');
   };
 
+  const handleTestNotify = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/admin/test-notify`, {
+        method: 'POST',
+        headers: { 'x-admin-key': adminKey },
+      });
+      const d = await res.json();
+      if (d.ok) {
+        window.alert('Test bildirimi telefonuna gönderildi!');
+      } else {
+        window.alert(`Bildirim gönderilemedi: ${d.reason || d.status || 'Hata'}`);
+      }
+    } catch {
+      window.alert('Sunucuya bağlanılamadı.');
+    }
+  };
+
   const filteredRecords = useMemo(() => {
     if (filter === 'ALL') return records;
     return records.filter((r) => r.status === filter);
@@ -113,6 +130,9 @@ export function AdminPanel({ onExit }) {
           <Lock size={16} color="#34d399" /> Özel Gol Sinyali Performans Raporu
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="btn-ghost" onClick={handleTestNotify}>
+            🔔 Test Bildirimi
+          </button>
           <button type="button" className="btn-ghost" onClick={() => fetchSignals(adminKey)}>
             <RefreshCw size={14} /> Yenile
           </button>
