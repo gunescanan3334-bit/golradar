@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MatchSimulator } from './providers/simulator.js';
 import { ApiFootballProvider } from './providers/apiFootball.js';
+import { FreeFootballRapidApiProvider } from './providers/freeFootballRapidApi.js';
 import { EspnLiveProvider } from './providers/espnLive.js';
 import { GoalSignalEngine } from './signals/goalSignal.js';
 
@@ -28,7 +29,7 @@ app.use(express.json());
 const simulator = new MatchSimulator();
 const espnProvider = new EspnLiveProvider();
 const apiFootballProvider = RAPIDAPI_KEY
-  ? new ApiFootballProvider(RAPIDAPI_KEY, { useRapidApi: true })
+  ? new FreeFootballRapidApiProvider(RAPIDAPI_KEY)
   : FOOTBALL_API_KEY
     ? new ApiFootballProvider(FOOTBALL_API_KEY, { useRapidApi: false })
     : null;
