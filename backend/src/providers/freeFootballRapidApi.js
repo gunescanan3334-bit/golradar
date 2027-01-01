@@ -9,11 +9,22 @@ const KNOWN_LEAGUES = {
   2: { name: 'İngiltere League One', short: 'EL1' },
   3: { name: 'İngiltere League Two', short: 'EL2' },
   43: { name: 'İsrail Liga Leumit', short: 'IL2' },
+  47: { name: 'İngiltere Premier League', short: 'EPL' },
+  54: { name: 'Almanya Bundesliga', short: 'GER' },
+  55: { name: 'İtalya Serie A', short: 'ITA' },
+  87: { name: 'İspanya La Liga', short: 'ESP' },
+  53: { name: 'Fransa Ligue 1', short: 'FRA' },
+  71: { name: 'Türkiye Süper Lig', short: 'TR1' },
   553: { name: 'Mısır Premier Ligi', short: 'EGY' },
   559: { name: 'Libya Premier Ligi', short: 'LBY' },
   564: { name: 'Suriye Premier Ligi', short: 'SYR' },
   649: { name: 'Suudi Pro League', short: 'KSA' },
+  5481: { name: 'Sudan Premier Ligi', short: 'SDN' },
+  6822: { name: 'Irak Premier Ligi', short: 'IRQ' },
   6896: { name: 'Bangladeş Premier Ligi', short: 'BGD' },
+  7299: { name: 'Myanmar Ulusal Ligi', short: 'MMR' },
+  7698: { name: 'İsrail Liga Bet', short: 'IL4' },
+  8248: { name: 'İsrail Liga Alef', short: 'IL3' },
 };
 
 export class FreeFootballRapidApiProvider {
@@ -22,6 +33,26 @@ export class FreeFootballRapidApiProvider {
     this.host = 'free-api-live-football-data.p.rapidapi.com';
     this.baseUrl = `https://${this.host}`;
     this.statsCache = new Map(); // eventId -> { fetchedAt, stats }
+    this.leaguesCache = null; // Tek seferlik tüm lig isimleri önbelleği
+  }
+
+  async ensureLeaguesCache() {
+    if (this.leaguesCache) return;
+    this.leaguesCache = new Map();
+    try {
+      const data = await this.request('/football-get-all-leagues');
+      const list = data?.response?.leagues || [];
+      for (const l of list) {
+        const id = Number(l.id);
+        if (!id) continue;
+        const ccode = String(l.ccode || '').toUpperCase();
+        const name = l.name || `Lig #${id}`;
+        const short = ccode || name.slice(0, 3).toUpperCase();
+        this.leaguesCache.set(id, { name, short });
+      }
+    } catch {
+      // Hata olursa KNOWN_LEAGUES ile devam et
+    }
   }
 
   async request(path) {
@@ -130,6 +161,7 @@ export class FreeFootballRapidApiProvider {
   }
 
   async fetchMatches(limitLiveStats = Number(process.env.LIVE_STATS_LIMIT || 3)) {
+    await this.ensureLeaguesCache();
     const todayIstanbul = new Date()
       .toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' })
       .replaceAll('-', '');
@@ -145,8 +177,9 @@ export class FreeFootballRapidApiProvider {
       const status = this.mapStatus(m);
       if (status === 'SKIP') continue;
 
+      const numLeagueId = Number(m.leagueId);
       const leagueId = String(m.leagueId || 'other');
-      const known = KNOWN_LEAGUES[Number(m.leagueId)];
+      const known = KNOWN_LEAGUES[numLeagueId] || this.leaguesCache?.get(numLeagueId);
       const leagueName = known?.name || `Lig #${leagueId}`;
       const leagueShort = known?.short || `L${leagueId.slice(0, 2)}`;
 
