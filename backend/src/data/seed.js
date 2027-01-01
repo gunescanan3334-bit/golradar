@@ -279,8 +279,8 @@ export const INITIAL_STANDINGS = {
   ],
   ucl: [
     { pos: 1, team: 'Liverpool', played: 6, won: 6, drawn: 0, lost: 0, gf: 13, ga: 1, pts: 18 },
-    { pos: 2, team: 'FC Barcelona', played: 6, won: 5, drawn: 0, lost: 1, gf: 21, ga: 7, pts: 15 },
-    { pos: 3, team: 'Inter', played: 6, won: 5, drawn: 1, lost: 0, gf: 10, ga: 1, pts: 16 },
+    { pos: 2, team: 'Inter', played: 6, won: 5, drawn: 1, lost: 0, gf: 10, ga: 1, pts: 16 },
+    { pos: 3, team: 'FC Barcelona', played: 6, won: 5, drawn: 0, lost: 1, gf: 21, ga: 7, pts: 15 },
     { pos: 4, team: 'Arsenal', played: 6, won: 4, drawn: 1, lost: 1, gf: 11, ga: 2, pts: 13 },
     { pos: 5, team: 'Bayern Münih', played: 6, won: 4, drawn: 0, lost: 2, gf: 17, ga: 8, pts: 12 },
   ],
