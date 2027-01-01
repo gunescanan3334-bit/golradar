@@ -54,36 +54,89 @@ function broadcast(matches) {
 }
 
 function mergeMatchesAndLeagues(primary, secondary) {
-  const normalize = (s) =>
+  const norm = (s) =>
     String(s || '')
       .toLowerCase()
-      .replace(/[^a-z0-9]/g, '')
-      .slice(0, 6);
+      .replace(/\b(fc|sc|cf|ac|afc|club|city|united|utd|rovers|town|wanderers|athletic)\b/g, '')
+      .replace(/[^a-z0-9]/g, '');
 
-  const seenKeys = new Set();
-  const merged = [];
-  const leaguesMap = new Map();
+  const teamsSimilar = (a, b) => {
+    const na = norm(a);
+    const nb = norm(b);
+    if (!na || !nb) return false;
+    return na === nb || na.includes(nb) || nb.includes(na) || na.slice(0, 5) === nb.slice(0, 5);
+  };
 
-  for (const l of [...(primary.leagues || []), ...(secondary.leagues || [])]) {
-    if (!leaguesMap.has(l.id)) leaguesMap.set(l.id, l);
+  // Primary (ESPN) liglerini kısaltmaya (short) göre indeksle — aynı ligden 2 buton oluşmasını engelle
+  const primaryLeagueById = new Map();
+  for (const l of primary.leagues || []) {
+    primaryLeagueById.set(l.id, l);
+  }
+  const secondaryLeagueById = new Map();
+  for (const l of secondary.leagues || []) {
+    secondaryLeagueById.set(l.id, l);
   }
 
+  const shortToPrimaryLeague = new Map();
   for (const m of primary.matches || []) {
-    const key = `${normalize(m.home?.name)}-${normalize(m.away?.name)}`;
-    seenKeys.add(key);
-    merged.push(m);
+    if (m.leagueShort && !shortToPrimaryLeague.has(m.leagueShort)) {
+      const lObj = primaryLeagueById.get(m.leagueId);
+      shortToPrimaryLeague.set(m.leagueShort, {
+        id: m.leagueId,
+        name: lObj?.name || m.leagueName,
+        flag: lObj?.flag || '🌍',
+      });
+    }
   }
+
+  const merged = [...(primary.matches || [])];
 
   for (const m of secondary.matches || []) {
-    const key = `${normalize(m.home?.name)}-${normalize(m.away?.name)}`;
-    if (!seenKeys.has(key)) {
-      seenKeys.add(key);
-      merged.push(m);
+    // Aynı lig kısaltması ESPN'de zaten varsa ESPN'in leagueId & leagueName değerine eşle
+    const mappedLeague = m.leagueShort ? shortToPrimaryLeague.get(m.leagueShort) : null;
+    const candidate = mappedLeague
+      ? { ...m, leagueId: mappedLeague.id, leagueName: mappedLeague.name }
+      : m;
+
+    // Aynı ligde ve yakın başlama saatinde ev sahibi VEYA deplasman takımı eşleşiyorsa mükerrer maçtır
+    const isDuplicate = merged.some((existing) => {
+      const sameLeague =
+        existing.leagueId === candidate.leagueId ||
+        (existing.leagueShort && existing.leagueShort === candidate.leagueShort);
+      const sameTime =
+        existing.kickoff === candidate.kickoff ||
+        (existing.kickoffTs &&
+          candidate.kickoffTs &&
+          Math.abs(existing.kickoffTs - candidate.kickoffTs) <= 15 * 60_000);
+      if (!sameLeague || !sameTime) return false;
+      return (
+        teamsSimilar(existing.home?.name, candidate.home?.name) ||
+        teamsSimilar(existing.away?.name, candidate.away?.name)
+      );
+    });
+
+    if (!isDuplicate) {
+      merged.push(candidate);
     }
   }
 
   merged.sort((a, b) => (a.kickoffTs || 0) - (b.kickoffTs || 0));
-  return { matches: merged, leagues: Array.from(leaguesMap.values()) };
+
+  // Lig listesini yalnızca son tekrarsız maç listesinden oluştur (boş veya çift buton kalmaz)
+  const finalLeaguesMap = new Map();
+  for (const m of merged) {
+    if (!finalLeaguesMap.has(m.leagueId)) {
+      const srcLeague = primaryLeagueById.get(m.leagueId) || secondaryLeagueById.get(m.leagueId);
+      finalLeaguesMap.set(m.leagueId, {
+        id: m.leagueId,
+        name: srcLeague?.name || m.leagueName,
+        country: srcLeague?.country || '',
+        flag: srcLeague?.flag || '🌍',
+      });
+    }
+  }
+
+  return { matches: merged, leagues: Array.from(finalLeaguesMap.values()) };
 }
 
 async function pollRealData() {
