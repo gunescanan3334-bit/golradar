@@ -47,22 +47,27 @@ export class SignalLogger {
 
   async sendNtfy(title, body) {
     const topic = (process.env.NTFY_TOPIC || '').trim();
+    const token = (process.env.NTFY_TOKEN || '').trim();
     if (!topic) return { sent: false, reason: 'NTFY_TOPIC tanimli degil' };
     try {
       const safeTitle = String(title || 'GOL SINYALI').replace(/[^\x20-\x7E]/g, '');
+      const headers = {
+        Title: safeTitle || 'GOL SINYALI',
+        Priority: 'high',
+        Tags: 'soccer,fire',
+      };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
       const res = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
         method: 'POST',
-        headers: {
-          Title: safeTitle || 'GOL SINYALI',
-          Priority: 'high',
-          Tags: 'soccer,fire',
-        },
+        headers,
         body: String(body || ''),
       });
-      return { sent: res.ok, status: res.status };
+      return { sent: res.ok, status: res.status, auth: Boolean(token) };
     } catch (err) {
       console.warn('ntfy bildirim hatası:', err.message);
-      return { sent: false, reason: err.message };
+      return { sent: false, reason: err.message, auth: Boolean(token) };
     }
   }
 
